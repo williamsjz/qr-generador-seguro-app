@@ -1,2 +1,15 @@
-# qr-generador-seguro-app
-Webapp para generar codigos QR de forma segura
+# QR Seguro Local
+Generador de códigos QR que funciona en el navegador. El historial se guarda en IndexedDB, en tu dispositivo.
+
+## Publicar en GitHub Pages
+1. En GitHub crea un repositorio nuevo, por ejemplo `qr-seguro-local` (público si usas el plan gratuito).
+2. **Add file → Upload files** y arrastra el **contenido** de esta carpeta (no la carpeta ni el ZIP). `index.html` debe quedar en la raíz. Pulsa **Commit changes**.
+3. **Settings → Pages → Build and deployment**: Source = *Deploy from a branch*, Branch = `main`, carpeta `/ (root)`, **Save**.
+4. En unos minutos estará en `https://TU-USUARIO.github.io/qr-seguro-local/`
+
+`.nojekyll` es un archivo oculto y opcional: si no se sube, la app funciona igual.
+
+## Notas
+- `css/styles.css` es Tailwind ya compilado: si agregas clases nuevas en `index.html`, hay que recompilarlo.
+- El historial es propio de cada navegador. Usa "Exportar Respaldo JSON" para conservarlo.
+- El título solo aparece en el PNG y en la imagen copiada, no en el SVG.
