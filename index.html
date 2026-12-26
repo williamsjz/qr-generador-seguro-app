@@ -7,7 +7,7 @@
 
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="css/styles.css" />
-  <meta name="description" content="Genera códigos QR en tu navegador, sin servidores externos." />
+  <meta name="description" content="Genera códigos QR en tu navegador, con cuenta opcional para sincronizar tu historial." />
   <meta name="theme-color" content="#111827" />
   <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="fonts/inter-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -233,6 +233,22 @@
       #qr-visual-card { padding: 1rem; }
     }
     @media (max-height: 820px) { #preview-section { position: static; } }
+
+    /* ===== Cuenta ===== */
+    .account-btn { padding-left: .75rem; padding-right: .75rem; cursor: pointer; white-space: nowrap; }
+    .auth-dialog { width: min(24rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); margin: auto; padding: 1.25rem; background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-raised); }
+    .auth-dialog::backdrop { background: rgba(2,6,23,.6); }
+    .auth-dialog[open] { animation: rise .25s var(--ease) backwards; }
+    .auth-dialog[aria-busy="true"] button { pointer-events: none; opacity: .6; }
+    #auth-guest:not(.hidden), #auth-user:not(.hidden), #auth-form { display: flex; flex-direction: column; gap: .625rem; margin-top: .75rem; }
+    #auth-form { border-top: 1px solid var(--line); padding-top: .75rem; }
+    .auth-error { margin-top: .75rem; font-size: .875rem; color: #be123c; }
+    .auth-error.is-ok { color: var(--teal-ink); }
+    .auth-error:empty { display: none; }
+    [data-theme="dark"] .auth-error { color: #fda4af; }
+    [data-theme="dark"] .auth-error.is-ok { color: #99f6e4; }
+    .upload-banner:not(.hidden) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: .75rem 1rem; border: 1px solid var(--accent); border-radius: var(--radius); }
+    @media (max-width: 420px) { header img { display: none; } .brand-name { font-size: .9375rem; } }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased">
@@ -246,7 +262,7 @@
         <img src="icon.svg" alt="" class="w-10 h-10 shrink-0" />
         <div>
           <h1 class="brand-name">QR Seguro Local</h1>
-          <p class="brand-sub text-xs hidden sm:block">Intercambio de información sin USB y con privacidad total</p>
+          <p class="brand-sub text-xs hidden sm:block">Comparte información sin USB</p>
         </div>
       </div>
 
@@ -254,13 +270,14 @@
       <!-- Insignia de Seguridad Local -->
       <div class="secure-badge flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium">
         <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
-        <span>100% local<span class="badge-extra">, sin servidores externos</span></span>
+        <span>QR generado en tu equipo</span>
       </div>
       <select id="select-theme" class="theme-select" aria-label="Tema de color">
         <option value="auto">Automático</option>
         <option value="light">Claro</option>
         <option value="dark">Oscuro</option>
       </select>
+      <button type="button" id="btn-account" class="theme-select account-btn hidden" aria-haspopup="dialog">Iniciar sesión</button>
       </div>
     </div>
   </header>
@@ -519,10 +536,10 @@
         <div>
           <h2 class="section-title flex items-center gap-2">
             <i data-lucide="database" class="w-4 h-4"></i>
-            Historial
+            <span id="history-title">Historial</span>
             <span id="history-count-badge" class="ml-1 px-2 py-0.5 text-xs font-semibold rounded-full count-badge">0</span>
           </h2>
-          <p class="section-desc mt-0.5">Guardado solo en este navegador</p>
+          <p id="history-scope" class="section-desc mt-0.5">Guardado solo en este navegador</p>
         </div>
 
       </div>
@@ -546,9 +563,17 @@
         </select>
       </div>
 
+      <div id="upload-banner" class="upload-banner hidden" role="region" aria-label="Subir historial local">
+        <p class="text-sm"><span id="upload-banner-text"></span> ¿Subirlos a tu cuenta?</p>
+        <div class="flex gap-2">
+          <button type="button" id="btn-banner-upload" class="btn btn-primary text-sm px-3 py-2">Subir</button>
+          <button type="button" id="btn-banner-dismiss" class="btn text-sm px-3 py-2">Ahora no</button>
+        </div>
+      </div>
+
       <!-- Contenedor de Lista / Tarjetas del Historial -->
       <div id="history-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- Se llena dinámicamente desde IndexedDB -->
+        <!-- Se llena dinámicamente desde el historial activo -->
       </div>
 
       <!-- Estado Vacío -->
@@ -587,12 +612,43 @@
   <footer class="app-footer py-5">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
       <span>QR Seguro Local · © Williams Jiménez</span>
-      <span>Tus enlaces nunca abandonan este dispositivo</span>
+      <span id="footer-note">Sin cuenta, tu historial queda en este dispositivo</span>
     </div>
   </footer>
 
   <!-- Contenedor de Notificaciones Toast -->
   <div id="toast-container" aria-live="polite" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <dialog id="auth-dialog" class="auth-dialog" aria-labelledby="auth-title">
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="auth-title" class="section-title">Iniciar sesión</h2>
+      <button type="button" id="btn-auth-close" class="btn btn-ghost text-sm px-3 py-2">Cerrar</button>
+    </div>
+
+    <div id="auth-guest">
+      <p class="hint">Es opcional. Sirve para sincronizar tu historial entre dispositivos; los logotipos no se suben.</p>
+      <button type="button" id="btn-google" class="btn text-sm px-4 py-2">Continuar con Google</button>
+      <form id="auth-form">
+        <label class="text-sm font-medium" for="auth-email">Correo</label>
+        <input type="email" id="auth-email" class="field px-3 py-2 text-sm" autocomplete="email" required />
+        <label class="text-sm font-medium" for="auth-password">Contraseña</label>
+        <input type="password" id="auth-password" class="field px-3 py-2 text-sm" autocomplete="current-password" minlength="6" required />
+        <button type="submit" class="btn btn-primary text-sm px-4 py-2">Entrar</button>
+        <button type="button" id="btn-register" class="btn text-sm px-4 py-2">Crear cuenta</button>
+        <button type="button" id="btn-reset-password" class="btn btn-ghost text-sm px-4 py-2">Olvidé mi contraseña</button>
+      </form>
+    </div>
+
+    <div id="auth-user" class="hidden">
+      <p class="text-sm">Sesión de <strong id="auth-user-email"></strong></p>
+      <p id="sync-status" class="hint" role="status">Conectando…</p>
+      <button type="button" id="btn-upload-local" class="btn btn-primary text-sm px-4 py-2 hidden"></button>
+      <button type="button" id="btn-signout" class="btn text-sm px-4 py-2">Cerrar sesión</button>
+      <p class="hint">Al salir se borra de este equipo la copia de tu cuenta. Tu historial local no se toca.</p>
+    </div>
+
+    <p id="auth-error" class="auth-error" role="alert"></p>
+  </dialog>
 
   <!-- Librerías locales -->
   <script src="vendor/lucide-subset.js"></script>
@@ -616,6 +672,41 @@
     // 2. ESTADO DE LA APLICACIÓN Y ELEMENTOS DOM
     // ==========================================
     const DEFAULT_URL = 'https://drive.google.com/';
+
+    // Almacén activo del historial: el de la cuenta si hay sesión; si no, el local
+    const historyStore = { cloud: null, get current() { return this.cloud || db.qrRecords; } };
+    const listRecords = () => historyStore.cloud ? historyStore.cloud.toArray() : db.qrRecords.orderBy('id').reverse().toArray();
+    const recordId = value => historyStore.cloud ? value : Number(value);
+
+    // Forma segura de un registro que viene de fuera (JSON o nube)
+    function normalizeRecord(item) {
+      return {
+        title: String(item.title || 'Enlace importado'),
+        url: String(item.url).trim(),
+        notes: String(item.notes || ''),
+        color: /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : '#0f172a',
+        ecc: ['L', 'M', 'Q', 'H'].includes(item.ecc) ? item.ecc : 'M',
+        createdAt: String(item.createdAt || new Date().toISOString())
+      };
+    }
+
+    // Omite registros ya existentes o repetidos; sin fecha propia, compara solo el contenido
+    function onlyNewRecords(candidates, existing, undated = new Set()) {
+      const contentKey = r => JSON.stringify([r.url, r.title, r.notes || '', r.color, r.ecc]);
+      const datedKey = r => contentKey(r) + r.createdAt;
+      const known = new Set([...existing.map(contentKey), ...existing.map(datedKey)]);
+      return candidates.filter(r => {
+        if (known.has(undated.has(r) ? contentKey(r) : datedKey(r))) return false;
+        known.add(contentKey(r)).add(datedKey(r));
+        return true;
+      });
+    }
+
+    function setHistoryScope(cloud) {
+      document.getElementById('history-title').textContent = cloud ? 'Historial de tu cuenta' : 'Historial';
+      document.getElementById('history-scope').textContent = cloud ? 'Sincronizado entre tus dispositivos' : 'Guardado solo en este navegador';
+      document.getElementById('footer-note').textContent = cloud ? 'Tu historial se sincroniza con tu cuenta' : 'Sin cuenta, tu historial queda en este dispositivo';
+    }
 
     const state = {
       url: '',
@@ -1044,19 +1135,19 @@
       };
 
       try {
-        await db.qrRecords.add(record);
+        await historyStore.current.add(record);
         flashButton(dom.btnSaveHistory, 'Guardado');
         showToast('Guardado en el historial');
         renderHistoryList(dom.inputSearchHistory.value);
       } catch (err) {
         console.error(err);
-        showToast('No se pudo guardar en IndexedDB', 'error');
+        showToast('No se pudo guardar en el historial', 'error');
       }
     });
 
     // Renderizar tarjetas del historial con filtro
     async function renderHistoryList(searchQuery = '') {
-      const allRecords = await db.qrRecords.orderBy('id').reverse().toArray();
+      const allRecords = await listRecords();
       dom.historyCountBadge.textContent = allRecords.length;
 
       const query = searchQuery.trim().toLowerCase();
@@ -1162,7 +1253,7 @@
           return;
         }
         try {
-          await db.qrRecords.delete(Number(btn.dataset.id));
+          await historyStore.current.delete(recordId(btn.dataset.id));
           const card = btn.closest('#history-list-container > div');
           card.style.pointerEvents = 'none';
           motion(card, [{ opacity: 1 }, { opacity: 0, transform: 'scale(.96)' }], { duration: 180, fill: 'forwards' });
@@ -1177,7 +1268,7 @@
 
       if (action === 'download') {
         try {
-          const record = await db.qrRecords.get(Number(btn.dataset.id));
+          const record = await historyStore.current.get(recordId(btn.dataset.id));
           if (!record) return;
           const title = record.title === 'Enlace sin título' ? '' : record.title;
           const canvas = await buildExportCanvas({ ...record, title });
@@ -1211,8 +1302,7 @@
       }
 
       if (action === 'load') {
-        const id = Number(btn.dataset.id);
-        const record = await db.qrRecords.get(id);
+        const record = await historyStore.current.get(recordId(btn.dataset.id));
         if (record) {
           dom.inputUrl.value = record.url;
           dom.inputTitle.value = record.title === 'Enlace sin título' ? '' : record.title;
@@ -1229,7 +1319,7 @@
 
     // Exportar Respaldo JSON
     dom.btnExportJson.addEventListener('click', async () => {
-      const records = await db.qrRecords.toArray();
+      const records = await historyStore.current.toArray();
       if (records.length === 0) {
         showToast('No hay registros en el historial para exportar', 'info');
         return;
@@ -1257,14 +1347,7 @@
           const cleanRecords = imported
             .filter(item => item && isValidHttpUrl(item.url))
             .map(item => {
-              const record = {
-              title: String(item.title || 'Enlace importado'),
-              url: String(item.url).trim(),
-              notes: String(item.notes || ''),
-              color: /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : '#0f172a',
-              ecc: ['L', 'M', 'Q', 'H'].includes(item.ecc) ? item.ecc : 'M',
-              createdAt: item.createdAt || new Date().toISOString()
-            };
+              const record = normalizeRecord(item);
               if (!item.createdAt) undated.add(record);
               return record;
             });
@@ -1274,20 +1357,10 @@
             return;
           }
 
-          // Omitir registros que ya existen (o repetidos dentro del archivo)
-          // Sin fecha en el archivo, se compara solo el contenido
-          const contentKey = r => JSON.stringify([r.url, r.title, r.notes || '', r.color, r.ecc]);
-          const datedKey = r => contentKey(r) + r.createdAt;
-          const existing = await db.qrRecords.toArray();
-          const known = new Set([...existing.map(contentKey), ...existing.map(datedKey)]);
-          const newRecords = cleanRecords.filter(r => {
-            if (known.has(undated.has(r) ? contentKey(r) : datedKey(r))) return false;
-            known.add(contentKey(r)).add(datedKey(r));
-            return true;
-          });
+          const newRecords = onlyNewRecords(cleanRecords, await historyStore.current.toArray(), undated);
           const skipped = cleanRecords.length - newRecords.length;
 
-          if (newRecords.length > 0) await db.qrRecords.bulkAdd(newRecords);
+          if (newRecords.length > 0) await historyStore.current.bulkAdd(newRecords);
           renderHistoryList(dom.inputSearchHistory.value);
           showToast(`Importados: ${newRecords.length}. Omitidos por repetidos: ${skipped}`);
         } catch (err) {
@@ -1557,5 +1630,6 @@
       renderHistoryList();
     });
   </script>
+  <script src="js/cloud.js"></script>
 </body>
 </html>
