@@ -17,16 +17,23 @@
       const media = window.matchMedia('(prefers-color-scheme: dark)');
       let choice = 'auto';
       try { choice = localStorage.getItem('qr-theme') || 'auto'; } catch (_) {}
+      function label() {
+        const button = document.getElementById('btn-theme');
+        if (!button) return;
+        const text = document.documentElement.dataset.theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
+        button.setAttribute('aria-label', text);
+        button.title = text;
+      }
       function apply() {
-        document.documentElement.dataset.theme = choice === 'auto' ? (media.matches ? 'dark' : 'light') : choice;
+        document.documentElement.dataset.theme = choice === 'light' || choice === 'dark' ? choice : (media.matches ? 'dark' : 'light');
+        label();
       }
       apply();
       media.addEventListener('change', apply);
       document.addEventListener('DOMContentLoaded', () => {
-        const select = document.getElementById('select-theme');
-        select.value = choice;
-        select.addEventListener('change', () => {
-          choice = select.value;
+        label();
+        document.getElementById('btn-theme').addEventListener('click', () => {
+          choice = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
           try { localStorage.setItem('qr-theme', choice); } catch (_) {}
           apply();
         });
@@ -206,15 +213,29 @@
     [data-theme="dark"] #toast-container > .bg-white { background: var(--surface); }
     .color-preset { border: 1px solid var(--field-line); }
 
-    /* ===== Encabezado: selector de tema ===== */
+    /* ===== Encabezado: interruptor día/noche ===== */
+    .theme-toggle { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 9999px; cursor: pointer; color: #fbbf24; background: rgba(255,255,255,.08); border: 1px solid #64748b; transition: color .4s, background-color .25s, border-color .25s, transform .16s; }
+    .theme-toggle:hover { background: rgba(255,255,255,.16); border-color: #94a3b8; }
+    .theme-toggle:active { transform: scale(.92); }
+    .theme-toggle svg { overflow: visible; transition: transform .5s cubic-bezier(.34,1.3,.64,1); }
+    .theme-toggle :is(.orb, .moon-cut, .rays, .star) { transform-origin: 12px 12px; transition: transform .5s cubic-bezier(.22,1,.36,1), opacity .3s; }
+    /* Día: sol con rayos; la sombra de la luna queda fuera */
+    .theme-toggle .moon-cut { transform: translate(10px, -10px); }
+    .theme-toggle .star { opacity: 0; transform: scale(.3); }
+    /* Noche: el sol crece, entra la sombra y aparecen la estrella */
+    [data-theme="dark"] .theme-toggle { color: #c7d2fe; }
+    [data-theme="dark"] .theme-toggle svg { transform: rotate(-20deg); }
+    [data-theme="dark"] .theme-toggle .orb { transform: scale(1.7); }
+    [data-theme="dark"] .theme-toggle .moon-cut { transform: none; }
+    [data-theme="dark"] .theme-toggle .rays { opacity: 0; transform: rotate(90deg) scale(.4); }
+    [data-theme="dark"] .theme-toggle .star { opacity: 1; transform: none; }
     .theme-select { background: rgba(255,255,255,.08); color: var(--on-dark); border: 1px solid #64748b; border-radius: var(--radius); font: inherit; font-size: .75rem; padding: .375rem .25rem; min-height: 2.25rem; }
-    .theme-select option { color: #1e293b; background: #fff; }
     .skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 60; background: var(--blue); color: #fff; padding: .5rem 1rem; border-radius: var(--radius); }
     .skip-link:focus { top: .75rem; }
 
     /* ===== Pantallas táctiles y pequeñas ===== */
     @media (max-width: 1023px), (pointer: coarse) {
-      .btn, select.field, input.field:not(.custom-color), .theme-select, .custom-color, .disclosure > summary, .jump-preview { min-height: 2.75rem; }
+      .btn, select.field, input.field:not(.custom-color), .theme-select, .theme-toggle, .custom-color, .disclosure > summary, .jump-preview { min-height: 2.75rem; }
       .disclosure > summary, .jump-preview { padding-top: .625rem; }
       .color-preset { width: 2.75rem; height: 2.75rem; }
       #btn-paste-url { min-width: 2.75rem; justify-content: center; }
@@ -272,11 +293,19 @@
         <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
         <span>QR generado en tu equipo</span>
       </div>
-      <select id="select-theme" class="theme-select" aria-label="Tema de color">
-        <option value="auto">Automático</option>
-        <option value="light">Claro</option>
-        <option value="dark">Oscuro</option>
-      </select>
+      <button type="button" id="btn-theme" class="theme-toggle" aria-label="Cambiar tema">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <mask id="moon-mask">
+            <rect width="24" height="24" fill="#fff" />
+            <circle class="moon-cut" cx="17" cy="7" r="7" fill="#000" />
+          </mask>
+          <circle class="orb" cx="12" cy="12" r="5" fill="currentColor" mask="url(#moon-mask)" />
+          <g class="rays" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </g>
+          <path class="star" d="M19 3.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="currentColor" />
+        </svg>
+      </button>
       <button type="button" id="btn-account" class="theme-select account-btn hidden" aria-haspopup="dialog">Iniciar sesión</button>
       </div>
     </div>
