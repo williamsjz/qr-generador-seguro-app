@@ -13,3 +13,5 @@ Generador de códigos QR que funciona en el navegador. El historial se guarda en
 - `css/styles.css` es Tailwind ya compilado: si agregas clases nuevas en `index.html`, hay que recompilarlo.
 - El historial es propio de cada navegador. Usa "Exportar Respaldo JSON" para conservarlo.
 - El título solo aparece en el PNG y en la imagen copiada, no en el SVG.
+- El tema (claro, oscuro o automático) se guarda en `localStorage`.
+- `vendor/lucide-subset.js` contiene solo los iconos usados. Para añadir otro, copia su contenido SVG desde https://lucide.dev en ese archivo.
